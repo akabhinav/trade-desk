@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: event-ingestion-service
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      # Performance tuning for 20M writes/sec
+      batch-size: 32768  # 32KB
+      linger-ms: 10      # Wait 10ms to batch
+      buffer-memory: 67108864  # 64MB
+      compression-type: lz4
+      acks: 1
+      retries: 3
+
+  # WebFlux configuration
+  webflux:
+    base-path: /api/v1
+
+# Server configuration - uses Netty for reactive
+server:
+  port: 8080
+  netty:
+    connection-timeout: 30s
+    # Use virtual threads (Java 21) for high concurrency
+    worker-count: 200
+
+# Actuator endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+
+# Resilience4j Circuit Breaker
+resilience4j:
+  circuitbreaker:
+    instances:
+      kafka:
+        registerHealthIndicator: true
+        slidingWindowSize: 100
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 10
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.tradedesk: DEBUG
+    org.apache.kafka: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

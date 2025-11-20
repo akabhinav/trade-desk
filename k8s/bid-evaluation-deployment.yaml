@@ -1,0 +1,150 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bid-evaluation-service
+  namespace: trade-desk-prod
+  labels:
+    app: bid-evaluation
+    tier: core
+spec:
+  replicas: 20
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 2
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: bid-evaluation
+  template:
+    metadata:
+      labels:
+        app: bid-evaluation
+        tier: core
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8081"
+    spec:
+      containers:
+      - name: bid-evaluation
+        image: your-registry.io/bid-evaluation:1.0.0
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8081
+          protocol: TCP
+        env:
+        - name: JAVA_OPTS
+          value: >-
+            -Xms16g -Xmx16g
+            -XX:+UseZGC
+            -XX:+UnlockExperimentalVMOptions
+            -XX:MaxGCPauseMillis=200
+            -XX:MaxDirectMemorySize=4g
+        - name: SERVER_PORT
+          value: "8081"
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka-1.kafka.svc.cluster.local:9092,kafka-2.kafka.svc.cluster.local:9092,kafka-3.kafka.svc.cluster.local:9092"
+        - name: AEROSPIKE_HOSTS
+          value: "aerospike-1.aerospike.svc.cluster.local:3000,aerospike-2.aerospike.svc.cluster.local:3000"
+        - name: SPRING_REDIS_HOST
+          value: "redis-master.redis.svc.cluster.local"
+        - name: SPRING_REDIS_PORT
+          value: "6379"
+        - name: SPRING_PROFILES_ACTIVE
+          value: "production"
+        resources:
+          requests:
+            memory: "16Gi"
+            cpu: "4000m"
+          limits:
+            memory: "20Gi"
+            cpu: "8000m"
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8081
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: 8081
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - bid-evaluation
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bid-evaluation-service
+  namespace: trade-desk-prod
+  labels:
+    app: bid-evaluation
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8081
+    targetPort: 8081
+    protocol: TCP
+    name: http
+  selector:
+    app: bid-evaluation
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: bid-evaluation-hpa
+  namespace: trade-desk-prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: bid-evaluation-service
+  minReplicas: 20
+  maxReplicas: 200
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80
+  - type: Pods
+    pods:
+      metric:
+        name: bid_evaluation_duration_p99
+      target:
+        type: AverageValue
+        averageValue: "10m"
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 30
+      selectPolicy: Max
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10
+        periodSeconds: 60
+      selectPolicy: Min
