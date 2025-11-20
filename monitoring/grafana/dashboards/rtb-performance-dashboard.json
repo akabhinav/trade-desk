@@ -1,0 +1,199 @@
+{
+  "dashboard": {
+    "title": "RTB Performance Dashboard",
+    "tags": ["trade-desk", "rtb", "performance"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Event Ingestion Rate (QPS)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(event_ingestion_success_total[1m])",
+            "legendFormat": "{{type}}"
+          }
+        ],
+        "yaxes": [
+          {
+            "label": "Requests/sec",
+            "format": "short"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "title": "Bid Evaluation Latency (P50, P95, P99)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(bid_evaluation_duration_bucket[5m]))",
+            "legendFormat": "P50"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(bid_evaluation_duration_bucket[5m]))",
+            "legendFormat": "P95"
+          },
+          {
+            "expr": "histogram_quantile(0.99, rate(bid_evaluation_duration_bucket[5m]))",
+            "legendFormat": "P99"
+          }
+        ],
+        "yaxes": [
+          {
+            "label": "Latency (ms)",
+            "format": "ms"
+          }
+        ],
+        "alert": {
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [10]
+              },
+              "query": {
+                "params": ["P99", "5m", "now"]
+              }
+            }
+          ],
+          "name": "High Bid Latency Alert"
+        }
+      },
+      {
+        "id": 3,
+        "title": "Cache Hit Rate",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "rate(cache_hit_total{tier=\"l1\"}[5m]) / (rate(cache_hit_total{tier=\"l1\"}[5m]) + rate(cache_miss_total{tier=\"l1\"}[5m]))",
+            "legendFormat": "L1 Hit Rate"
+          },
+          {
+            "expr": "rate(cache_hit_total{tier=\"l2\"}[5m]) / (rate(cache_hit_total{tier=\"l2\"}[5m]) + rate(cache_miss_total{tier=\"l2\"}[5m]))",
+            "legendFormat": "L2 Hit Rate"
+          }
+        ],
+        "format": "percentunit"
+      },
+      {
+        "id": 4,
+        "title": "Fraud Detection Score Distribution",
+        "type": "heatmap",
+        "targets": [
+          {
+            "expr": "rate(fraud_detection_score_total[5m])",
+            "legendFormat": "{{level}}"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "title": "Kafka Producer Throughput",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(kafka_producer_record_send_total[1m])",
+            "legendFormat": "{{topic}}"
+          }
+        ],
+        "yaxes": [
+          {
+            "label": "Records/sec",
+            "format": "short"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "Attribution Processing Time",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.99, rate(attribution_processing_duration_bucket[5m]))",
+            "legendFormat": "P99"
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "title": "JVM Heap Usage",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "jvm_memory_used_bytes{area=\"heap\"}",
+            "legendFormat": "{{service}}"
+          },
+          {
+            "expr": "jvm_memory_max_bytes{area=\"heap\"}",
+            "legendFormat": "Max - {{service}}"
+          }
+        ],
+        "yaxes": [
+          {
+            "label": "Bytes",
+            "format": "bytes"
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "title": "GC Pause Time",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(jvm_gc_pause_seconds_sum[1m])",
+            "legendFormat": "{{service}}"
+          }
+        ],
+        "yaxes": [
+          {
+            "label": "Seconds",
+            "format": "s"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "title": "Bid Win Rate",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "rate(bid_evaluation_count_total{status=\"success\",won=\"true\"}[5m]) / rate(bid_evaluation_count_total{status=\"success\"}[5m])",
+            "legendFormat": "Win Rate"
+          }
+        ],
+        "format": "percentunit"
+      },
+      {
+        "id": 10,
+        "title": "End-to-End RTB Latency",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.99, rate(rtb_total_duration_bucket[5m]))",
+            "legendFormat": "P99 Total Latency"
+          }
+        ],
+        "yaxes": [
+          {
+            "label": "Latency (ms)",
+            "format": "ms"
+          }
+        ],
+        "thresholds": [
+          {
+            "value": 100,
+            "color": "red",
+            "op": "gt"
+          }
+        ]
+      }
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "10s"
+  }
+}

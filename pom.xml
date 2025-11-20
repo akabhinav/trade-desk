@@ -16,13 +16,14 @@
     <modules>
         <module>common-lib</module>
         <module>event-ingestion-service</module>
-        <module>bid-request-service</module>
         <module>user-profile-service</module>
         <module>bid-evaluation-service</module>
         <module>attribution-service</module>
+        <module>fraud-detection-service</module>
         <module>stream-processing</module>
         <module>cache-service</module>
         <module>storage-service</module>
+        <module>performance-benchmarks</module>
     </modules>
 
     <properties>
